@@ -1,6 +1,5 @@
 package ru.mirtime.buyer;
 
-import net.milkbowl.vault.economy.Economy;
 import org.bukkit.*;
 import org.bukkit.command.*;
 import org.bukkit.configuration.ConfigurationSection;
@@ -23,6 +22,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,7 +30,8 @@ import java.util.regex.Pattern;
 public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabCompleter, Listener {
 
     private static final String GUI_TITLE = "&#0055ff&l⚡ &#00E5FF&lБиржа Скупщика &8| &#00FF66Mir-Time";
-    private Economy econ;
+    private Object vaultEconomy;
+    private Method depositMethod;
 
     public static class PoolItem {
         public final Material mat;
@@ -98,10 +99,24 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
     }
 
     private boolean setupEconomy() {
-        RegisteredServiceProvider<Economy> rsp = getServer().getServicesManager().getRegistration(Economy.class);
-        if (rsp == null) return false;
-        econ = rsp.getProvider();
-        return econ != null;
+        try {
+            Class<?> econClass = Class.forName("net.milkbowl.vault.economy.Economy");
+            RegisteredServiceProvider<?> rsp = getServer().getServicesManager().getRegistration(econClass);
+            if (rsp == null) return false;
+            vaultEconomy = rsp.getProvider();
+            depositMethod = econClass.getMethod("depositPlayer", OfflinePlayer.class, double.class);
+            return vaultEconomy != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void depositMoney(Player p, double amount) {
+        try {
+            if (vaultEconomy != null && depositMethod != null) {
+                depositMethod.invoke(vaultEconomy, p, amount);
+            }
+        } catch (Exception ignored) {}
     }
 
     private void loadPool() {
@@ -180,7 +195,6 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
 
         long minsLeft = Math.max(1, (nextRotationTime - System.currentTimeMillis()) / 60_000L);
 
-        // Инфо о бирже (слот 4)
         inv.setItem(4, makeItem(Material.CLOCK, "&#0055ff&l⚡ &#00E5FF&lДИНАМИЧЕСКАЯ БИРЖА MIR-TIME", List.of(
                 "&7Каждые &#00E5FF" + getConfig().getInt("settings.rotation-minutes", 30) + " мин. &7Скупщик выбирает",
                 "&7новый набор случайных товаров из пула.",
@@ -197,7 +211,6 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         double perLvl = getConfig().getDouble("settings.xp-per-level", 2500.0);
         int maxLvl = getConfig().getInt("settings.max-level", 10);
 
-        // Прогресс уровня скупщика (слот 47)
         String nextLvlText = (lvl >= maxLvl)
                 ? "&#FFD700Максимальный уровень достигнут!"
                 : "&7До Ур. " + (lvl + 1) + ": &#00FF66" + String.format("%.0f", (lvl * perLvl) - xp) + " очков";
@@ -206,7 +219,6 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
                 nextLvlText
         ), true));
 
-        // Продать всё (слот 49)
         inv.setItem(49, makeItem(Material.EMERALD_BLOCK, "&#00FF66&l💰 СДАТЬ ВСЕ АКТУАЛЬНЫЕ ТОВАРЫ", List.of(
                 "&7Продать все предметы из инвентаря,",
                 "&7которые сейчас скупаются на бирже.",
@@ -214,7 +226,6 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
                 "&#00FF66➥ Нажмите&f, чтобы продать!"
         ), true));
 
-        // Авто-скупка (слот 51)
         boolean isAuto = autoSell.getOrDefault(uuid, false);
         inv.setItem(51, makeItem(
                 isAuto ? Material.LIME_DYE : Material.GRAY_DYE,
@@ -354,7 +365,7 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         int toSell = Math.min(amount, rem);
         double earned = toSell * getCurrentMarketPrice(pi) * getPlayerMultiplier(uuid);
 
-        econ.depositPlayer(p, earned);
+        depositMoney(p, earned);
         playerXp.put(uuid, playerXp.getOrDefault(uuid, 0.0) + earned);
         serverSold.put(pi.mat, serverSold.getOrDefault(pi.mat, 0) + toSell);
 
@@ -386,7 +397,7 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
 
         UUID uuid = p.getUniqueId();
         double earned = removed * getCurrentMarketPrice(pi) * getPlayerMultiplier(uuid);
-        econ.depositPlayer(p, earned);
+        depositMoney(p, earned);
         playerXp.put(uuid, playerXp.getOrDefault(uuid, 0.0) + earned);
         serverSold.put(pi.mat, serverSold.getOrDefault(pi.mat, 0) + removed);
         return earned;
