@@ -32,13 +32,12 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <id>vault-api</id>
-            <groupId>com.github.MilkBows</groupId>
+            <groupId>com.github.MilkBowl</groupId>
             <artifactId>VaultAPI</artifactId>
             <version>1.7.1</version>
             <scope>provided</scope>
         </dependency>
-    </dependencyes>
+    </dependencies>
 
     <build>
         <plugins>
