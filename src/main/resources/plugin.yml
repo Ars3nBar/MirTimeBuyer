@@ -1,0 +1,15 @@
+name: MirTimeBuyer
+version: 1.0.0
+main: ru.mirtime.buyer.MirTimeBuyer
+api-version: '1.21'
+depend: [Vault]
+authors: [Mir-Time]
+
+commands:
+  buyer:
+    description: Скупщик ресурсов Mir-Time с разделами и лимитами
+    aliases: [skup, sellall, скупщик]
+
+permissions:
+  mirtime.buyer.admin:
+    default: op
