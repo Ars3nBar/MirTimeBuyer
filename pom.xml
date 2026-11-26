@@ -19,8 +19,8 @@
             <url>https://repo.papermc.io/repository/maven-public/</url>
         </repository>
         <repository>
-            <id>jitpack</id>
-            <url>https://jitpack.io</url>
+            <id>codemc</id>
+            <url>https://repo.codemc.io/repository/maven-public/</url>
         </repository>
     </repositories>
 
@@ -32,12 +32,13 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <id>vault-api</id>
             <groupId>com.github.MilkBows</groupId>
             <artifactId>VaultAPI</artifactId>
             <version>1.7.1</version>
             <scope>provided</scope>
         </dependency>
-    </dependencies>
+    </dependencyes>
 
     <build>
         <plugins>
