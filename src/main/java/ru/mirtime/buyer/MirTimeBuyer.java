@@ -29,7 +29,9 @@ import java.util.regex.Pattern;
 
 public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabCompleter, Listener {
 
-    private static final String GUI_TITLE = "&#0055ff&l⚡ &#00E5FF&lБиржа Скупщика &8| &#00FF66Mir-Time";
+    private static final String TITLE_MINE = "&#0055ff&l⛏ &#00E5FF&lСкупщик: Шахта &8| &#00FF66Бесконечный";
+    private static final String TITLE_MARKET = "&#0055ff&l⚡ &#00E5FF&lСкупщик: Биржа &8| &#00FF66Mir-Time";
+
     private Object vaultEconomy;
     private Method depositMethod;
 
@@ -49,12 +51,31 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         }
     }
 
+    public static class MineItem {
+        public final Material mat;
+        public final String displayName;
+        public final double price;
+
+        public MineItem(Material mat, String displayName, double price) {
+            this.mat = mat;
+            this.displayName = displayName;
+            this.price = price;
+        }
+    }
+
     public static class BuyerHolder implements InventoryHolder {
+        public final boolean isMineTab;
         private Inventory inv;
+
+        public BuyerHolder(boolean isMineTab) {
+            this.isMineTab = isMineTab;
+        }
+
         @Override public Inventory getInventory() { return inv; }
         public void setInventory(Inventory inv) { this.inv = inv; }
     }
 
+    private final Map<Material, MineItem> mineMap = new LinkedHashMap<>();
     private final List<PoolItem> pool = new ArrayList<>();
     private final Map<Material, PoolItem> activeMap = new LinkedHashMap<>();
     private final Map<Material, Integer> serverSold = new HashMap<>();
@@ -75,7 +96,7 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         }
 
         saveDefaultConfig();
-        loadPool();
+        loadItems();
         loadPlayerData();
         rotateAssortment(false);
 
@@ -90,7 +111,7 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
             getCommand("buyer").setTabCompleter(this);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        getLogger().info("MirTimeBuyer v1.0.0 (Биржа 21 случайного товара + динамическая цена) запущен!");
+        getLogger().info("MirTimeBuyer v2.1 (Бесконечная шахта + Динамическая биржа + Автоскупка) запущен!");
     }
 
     @Override
@@ -119,19 +140,31 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         } catch (Exception ignored) {}
     }
 
-    private void loadPool() {
+    private void loadItems() {
+        mineMap.clear();
+        ConfigurationSection mineSec = getConfig().getConfigurationSection("infinite-mine");
+        if (mineSec != null) {
+            for (String matName : mineSec.getKeys(false)) {
+                Material mat = Material.matchMaterial(matName);
+                if (mat == null) continue;
+                String name = mineSec.getString(matName + ".name", mat.name());
+                double price = mineSec.getDouble(matName + ".price", 5.0);
+                mineMap.put(mat, new MineItem(mat, name, price));
+            }
+        }
+
         pool.clear();
         ConfigurationSection sec = getConfig().getConfigurationSection("pool");
-        if (sec == null) return;
-
-        for (String matName : sec.getKeys(false)) {
-            Material mat = Material.matchMaterial(matName);
-            if (mat == null) continue;
-            String name = sec.getString(matName + ".name", mat.name());
-            double base = sec.getDouble(matName + ".base-price", 1.0);
-            double min = sec.getDouble(matName + ".min-price", base * 0.4);
-            int limit = sec.getInt(matName + ".server-limit", 1280);
-            pool.add(new PoolItem(mat, name, base, min, limit));
+        if (sec != null) {
+            for (String matName : sec.getKeys(false)) {
+                Material mat = Material.matchMaterial(matName);
+                if (mat == null) continue;
+                String name = sec.getString(matName + ".name", mat.name());
+                double base = sec.getDouble(matName + ".base-price", 35.0);
+                double min = sec.getDouble(matName + ".min-price", base * 0.4);
+                int limit = sec.getInt(matName + ".server-limit", 1280);
+                pool.add(new PoolItem(mat, name, base, min, limit));
+            }
         }
     }
 
@@ -141,7 +174,7 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
 
         List<PoolItem> copy = new ArrayList<>(pool);
         Collections.shuffle(copy);
-        int count = Math.min(28, Math.max(1, getConfig().getInt("settings.active-items-count", 21)));
+        int count = Math.min(28, Math.max(1, getConfig().getInt("settings.active-items-count", 14)));
 
         for (int i = 0; i < Math.min(count, copy.size()); i++) {
             PoolItem pi = copy.get(i);
@@ -152,12 +185,12 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         nextRotationTime = System.currentTimeMillis() + mins * 60_000L;
 
         if (announce) {
-            Bukkit.broadcastMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &#00FF66Ассортимент и цены на бирже обновлены! &fНовые &#00E5FF" + activeMap.size() + " товаров &fуже ждут в &#00FF66/buyer"));
+            Bukkit.broadcastMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &#00FF66Ассортимент биржи обновлён! &fБесконечная шахта и &#00E5FF" + activeMap.size() + " товаров &fждут в &#00FF66/buyer"));
         }
     }
     public int getLevel(UUID uuid) {
         double xp = playerXp.getOrDefault(uuid, 0.0);
-        double perLvl = Math.max(100.0, getConfig().getDouble("settings.xp-per-level", 2500.0));
+        double perLvl = Math.max(1000.0, getConfig().getDouble("settings.xp-per-level", 25000.0));
         int maxLvl = Math.max(1, getConfig().getInt("settings.max-level", 10));
         return Math.min(maxLvl, 1 + (int) (xp / perLvl));
     }
@@ -180,9 +213,9 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         return Math.max(0, pi.serverLimit - serverSold.getOrDefault(pi.mat, 0));
     }
 
-    public void openBuyerMenu(Player p) {
-        BuyerHolder holder = new BuyerHolder();
-        Inventory inv = Bukkit.createInventory(holder, 54, color(GUI_TITLE));
+    public void openBuyerMenu(Player p, boolean isMineTab) {
+        BuyerHolder holder = new BuyerHolder(isMineTab);
+        Inventory inv = Bukkit.createInventory(holder, 54, color(isMineTab ? TITLE_MINE : TITLE_MARKET));
         holder.setInventory(inv);
 
         ItemStack blue = makeItem(Material.BLUE_STAINED_GLASS_PANE, "&#0055ff▪", null, false);
@@ -191,39 +224,47 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
 
         for (int i = 0; i < 54; i++) inv.setItem(i, dark);
         for (int s : new int[]{0, 1, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 53}) inv.setItem(s, blue);
-        for (int s : new int[]{2, 3, 5, 6, 46, 52}) inv.setItem(s, cyan);
+        for (int s : new int[]{2, 4, 6, 46, 52}) inv.setItem(s, cyan);
+
+        inv.setItem(3, makeItem(Material.NETHERITE_PICKAXE,
+                isMineTab ? "&#00FF66&l⛏ БЕСКОНЕЧНАЯ ШАХТА [АКТИВНО]" : "&#00E5FF&l⛏ БЕСКОНЕЧНАЯ ШАХТА",
+                List.of(
+                        "&7Постоянная скупка всех ресурсов",
+                        "&7из шахты без лимитов и падения цены!",
+                        "",
+                        isMineTab ? "&#00FF66✔ Вы сейчас в этом разделе" : "&#00E5FF➥ Нажмите&f, чтобы перейти!"
+                ), isMineTab));
 
         long minsLeft = Math.max(1, (nextRotationTime - System.currentTimeMillis()) / 60_000L);
-
-        inv.setItem(4, makeItem(Material.CLOCK, "&#0055ff&l⚡ &#00E5FF&lДИНАМИЧЕСКАЯ БИРЖА MIR-TIME", List.of(
-                "&7Каждые &#00E5FF" + getConfig().getInt("settings.rotation-minutes", 30) + " мин. &7Скупщик выбирает",
-                "&7новый набор случайных товаров из пула.",
-                "",
-                " &#00FF66● &fЧем больше сдают товар игроки,",
-                "   &fтем ниже падает его биржевая цена!",
-                " &#00E5FF● &fДо смены товаров: &#00FF66&l" + minsLeft + " мин."
-        ), true));
+        inv.setItem(5, makeItem(Material.CLOCK,
+                !isMineTab ? "&#00FF66&l⚡ ДИНАМИЧЕСКАЯ БИРЖА [АКТИВНО]" : "&#00E5FF&l⚡ ДИНАМИЧЕСКАЯ БИРЖА",
+                List.of(
+                        "&7Сменяемые товары с повышенной ценой.",
+                        "&7До обновления ассортимента: &#00FF66" + minsLeft + " мин.",
+                        "",
+                        !isMineTab ? "&#00FF66✔ Вы сейчас в этом разделе" : "&#00E5FF➥ Нажмите&f, чтобы перейти!"
+                ), !isMineTab));
 
         UUID uuid = p.getUniqueId();
         int lvl = getLevel(uuid);
         double mult = getPlayerMultiplier(uuid);
         double xp = playerXp.getOrDefault(uuid, 0.0);
-        double perLvl = getConfig().getDouble("settings.xp-per-level", 2500.0);
-        int maxLvl = getConfig().getInt("settings.max-level", 10);
+        double perLvl = Math.max(1000.0, getConfig().getDouble("settings.xp-per-level", 25000.0));
+        int maxLvl = Math.max(1, getConfig().getInt("settings.max-level", 10));
 
         String nextLvlText = (lvl >= maxLvl)
                 ? "&#FFD700Максимальный уровень достигнут!"
-                : "&7До Ур. " + (lvl + 1) + ": &#00FF66" + String.format("%.0f", (lvl * perLvl) - xp) + " очков";
+                : "&7До Ур. " + (lvl + 1) + ": &#00FF66" + String.format("%.0f", (lvl * perLvl) - xp) + "$";
         inv.setItem(47, makeItem(Material.EXPERIENCE_BOTTLE, "&#0055ff&l⚡ &#00E5FF&lВАШ УРОВЕНЬ: &#00FF66" + lvl + " УР.", List.of(
                 "&7Личный бонус к цене: &#00FF66&lx" + String.format("%.2f", mult),
                 nextLvlText
         ), true));
 
-        inv.setItem(49, makeItem(Material.EMERALD_BLOCK, "&#00FF66&l💰 СДАТЬ ВСЕ АКТУАЛЬНЫЕ ТОВАРЫ", List.of(
-                "&7Продать все предметы из инвентаря,",
-                "&7которые сейчас скупаются на бирже.",
+        inv.setItem(49, makeItem(Material.EMERALD_BLOCK, "&#00FF66&l💰 ПРОДАТЬ ВСЁ ИЗ ИНВЕНТАРЯ", List.of(
+                "&7Сдать сразу все подходящие предметы",
+                isMineTab ? "&7из раздела &f«Бесконечная Шахта»&7!" : "&7из раздела &f«Динамическая Биржа»&7!",
                 "",
-                "&#00FF66➥ Нажмите&f, чтобы продать!"
+                "&#00FF66➥ Нажмите&f, чтобы продать всё!"
         ), true));
 
         boolean isAuto = autoSell.getOrDefault(uuid, false);
@@ -231,42 +272,62 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
                 isAuto ? Material.LIME_DYE : Material.GRAY_DYE,
                 isAuto ? "&#00FF66&l✔ АВТО-СКУПКА: ВКЛЮЧЕНА" : "&c&l✖ АВТО-СКУПКА: ВЫКЛЮЧЕНА",
                 List.of(
-                        "&7Автоматически продаёт актуальные товары",
-                        "&7сразу при подборе с земли.",
+                        "&7Мгновенно продаёт добытые ресурсы",
+                        "&7(из Шахты и Биржи) при подборе с земли!",
                         "",
                         "&#00E5FF➥ Нажмите&f, чтобы переключить!"
                 ), isAuto
         ));
 
         int[] grid = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
-        List<PoolItem> items = new ArrayList<>(activeMap.values());
 
-        for (int i = 0; i < Math.min(items.size(), grid.length); i++) {
-            PoolItem pi = items.get(i);
-            int sold = serverSold.getOrDefault(pi.mat, 0);
-            int rem = getRemainingServerLimit(pi);
-            double market1 = getCurrentMarketPrice(pi);
-            double final1 = market1 * mult;
-            int demandPct = (int) Math.round((market1 / pi.basePrice) * 100.0);
-            int inInv = countInInventory(p, pi.mat);
+        if (isMineTab) {
+            List<MineItem> list = new ArrayList<>(mineMap.values());
+            for (int i = 0; i < Math.min(list.size(), grid.length); i++) {
+                MineItem mi = list.get(i);
+                double final1 = mi.price * mult;
+                int inInv = countInInventory(p, mi.mat);
 
-            String trendColor = demandPct >= 90 ? "&#00FF66" : (demandPct >= 65 ? "&e" : "&c");
-            List<String> lore = new ArrayList<>();
-            lore.add("&#0055ff&m                              ");
-            lore.add(" &#0055ff● &fКурс биржи: " + trendColor + demandPct + "% &8(база: " + String.format("%.1f", pi.basePrice) + "$)");
-            lore.add(" &#0055ff● &fВаша цена (1 шт.): &#00FF66" + String.format("%.1f", final1) + "$");
-            lore.add(" &#0055ff● &fЗа стак (64 шт.): &#00FF66" + String.format("%.0f", final1 * 64) + "$");
-            lore.add(" &#0055ff● &fСдано сервером: " + (rem > 0 ? "&#00E5FF" + sold + " / " + pi.serverLimit + " шт." : "&c&lЛИМИТ ВЫБИТ (" + pi.serverLimit + ")"));
-            lore.add(" &#0055ff● &fУ вас в инвентаре: &e" + inInv + " шт.");
-            lore.add("&#0055ff&m                              ");
-            if (rem > 0) {
-                lore.add("&#00FF66[ЛКМ] &fПродать 1 стак (до 64 шт.)");
-                lore.add("&#00E5FF[ПКМ] &fПродать всё (до лимита)");
-            } else {
-                lore.add("&cТовар полностью скуплен до смены ротации!");
+                List<String> lore = List.of(
+                        "&#0055ff&m                              ",
+                        " &#0055ff● &fСтатус: &#00FF66∞ Бесконечная скупка",
+                        " &#0055ff● &fВаша цена (1 шт.): &#00FF66" + String.format("%.1f", final1) + "$",
+                        " &#0055ff● &fЗа стак (64 шт.): &#00FF66" + String.format("%.0f", final1 * 64) + "$",
+                        " &#0055ff● &fУ вас в инвентаре: &e" + inInv + " шт.",
+                        "&#0055ff&m                              ",
+                        "&#00FF66[ЛКМ] &fПродать 1 стак (до 64 шт.)",
+                        "&#00E5FF[ПКМ] &fПродать всё из инвентаря"
+                );
+                inv.setItem(grid[i], makeItem(mi.mat, mi.displayName, lore, inInv > 0));
             }
+        } else {
+            List<PoolItem> items = new ArrayList<>(activeMap.values());
+            for (int i = 0; i < Math.min(items.size(), grid.length); i++) {
+                PoolItem pi = items.get(i);
+                int sold = serverSold.getOrDefault(pi.mat, 0);
+                int rem = getRemainingServerLimit(pi);
+                double market1 = getCurrentMarketPrice(pi);
+                double final1 = market1 * mult;
+                int demandPct = (int) Math.round((market1 / pi.basePrice) * 100.0);
+                int inInv = countInInventory(p, pi.mat);
 
-            inv.setItem(grid[i], makeItem(pi.mat, pi.displayName, lore, rem > 0 && inInv > 0));
+                String trendColor = demandPct >= 90 ? "&#00FF66" : (demandPct >= 65 ? "&e" : "&c");
+                List<String> lore = new ArrayList<>();
+                lore.add("&#0055ff&m                              ");
+                lore.add(" &#0055ff● &fКурс биржи: " + trendColor + demandPct + "% &8(база: " + String.format("%.0f", pi.basePrice) + "$)");
+                lore.add(" &#0055ff● &fВаша цена (1 шт.): &#00FF66" + String.format("%.1f", final1) + "$");
+                lore.add(" &#0055ff● &fЗа стак (64 шт.): &#00FF66" + String.format("%.0f", final1 * 64) + "$");
+                lore.add(" &#0055ff● &fСдано сервером: " + (rem > 0 ? "&#00E5FF" + sold + " / " + pi.serverLimit + " шт." : "&c&lЛИМИТ ВЫБИТ (" + pi.serverLimit + ")"));
+                lore.add(" &#0055ff● &fУ вас в инвентаре: &e" + inInv + " шт.");
+                lore.add("&#0055ff&m                              ");
+                if (rem > 0) {
+                    lore.add("&#00FF66[ЛКМ] &fПродать 1 стак (до 64 шт.)");
+                    lore.add("&#00E5FF[ПКМ] &fПродать всё (до лимита)");
+                } else {
+                    lore.add("&cТовар полностью скуплен до смены ротации!");
+                }
+                inv.setItem(grid[i], makeItem(pi.mat, pi.displayName, lore, rem > 0 && inInv > 0));
+            }
         }
 
         p.openInventory(inv);
@@ -274,61 +335,78 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onMenuClick(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p)) return;
-        if (!(e.getView().getTopInventory().getHolder() instanceof BuyerHolder)) return;
+        if (!(e.getView().getTopInventory().getHolder() instanceof BuyerHolder holder)) return;
 
         e.setCancelled(true);
         if (e.getRawSlot() >= 54) return;
 
         int slot = e.getRawSlot();
         UUID uuid = p.getUniqueId();
+        boolean isMine = holder.isMineTab;
+
+        if (slot == 3) {
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1.2f);
+            openBuyerMenu(p, true);
+            return;
+        }
+        if (slot == 5) {
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1.2f);
+            openBuyerMenu(p, false);
+            return;
+        }
 
         if (slot == 51) {
             boolean next = !autoSell.getOrDefault(uuid, false);
             autoSell.put(uuid, next);
             p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, next ? 1.3f : 0.8f);
-            openBuyerMenu(p);
+            openBuyerMenu(p, isMine);
             return;
         }
 
         if (slot == 49) {
             double totalEarned = 0;
             int totalSold = 0;
-            for (PoolItem pi : activeMap.values()) {
-                int rem = getRemainingServerLimit(pi);
-                if (rem <= 0) continue;
-                int has = countInInventory(p, pi.mat);
-                if (has <= 0) continue;
-                int toSell = Math.min(has, rem);
-                double earned = sellMaterial(p, pi, toSell);
-                if (earned > 0) {
-                    totalEarned += earned;
-                    totalSold += toSell;
+
+            if (isMine) {
+                for (MineItem mi : mineMap.values()) {
+                    int has = countInInventory(p, mi.mat);
+                    if (has <= 0) continue;
+                    double earned = sellGeneric(p, mi.mat, has, mi.price, false);
+                    if (earned > 0) {
+                        totalEarned += earned;
+                        totalSold += has;
+                    }
+                }
+            } else {
+                for (PoolItem pi : activeMap.values()) {
+                    int rem = getRemainingServerLimit(pi);
+                    if (rem <= 0) continue;
+                    int has = countInInventory(p, pi.mat);
+                    if (has <= 0) continue;
+                    int toSell = Math.min(has, rem);
+                    double earned = sellGeneric(p, pi.mat, toSell, getCurrentMarketPrice(pi), true);
+                    if (earned > 0) {
+                        totalEarned += earned;
+                        totalSold += toSell;
+                    }
                 }
             }
+
             if (totalSold > 0) {
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
-                p.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &#00FF66Вы продали &l" + totalSold + " шт. &#00FF66на сумму &#00E5FF&l" + String.format("%.1f", totalEarned) + "$"));
-                openBuyerMenu(p);
+                p.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &#00FF66Вы продали &l" + totalSold + " шт. &#00FF66на сумму &#00E5FF&l" + String.format("%.0f", totalEarned) + "$"));
+                openBuyerMenu(p, isMine);
             } else {
                 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-                p.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &cУ вас нет актуальных товаров с биржи или лимиты выбиты!"));
+                p.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &cУ вас нет подходящих ресурсов в инвентаре!"));
             }
             return;
         }
 
         ItemStack clicked = e.getCurrentItem();
         if (clicked == null || clicked.getType().isAir()) return;
-        PoolItem pi = activeMap.get(clicked.getType());
-        if (pi == null) return;
-
-        int rem = getRemainingServerLimit(pi);
-        if (rem <= 0) {
-            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-            p.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &cОбщий серверный лимит на этот товар уже исчерпан!"));
-            return;
-        }
-
-        int has = countInInventory(p, pi.mat);
+        Material mat = clicked.getType();
+        int has = countInInventory(p, mat);
         if (has <= 0) {
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             p.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &cУ вас нет этого предмета в инвентаре!"));
@@ -336,13 +414,32 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         }
 
         int maxWant = (e.getClick() == ClickType.RIGHT || e.getClick() == ClickType.SHIFT_RIGHT) ? has : Math.min(64, has);
-        int toSell = Math.min(maxWant, rem);
-        double earned = sellMaterial(p, pi, toSell);
 
-        if (earned > 0) {
-            p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
-            p.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &fПродано &#00E5FF" + toSell + " шт. &fза &#00FF66&l" + String.format("%.1f", earned) + "$"));
-            openBuyerMenu(p);
+        if (isMine) {
+            MineItem mi = mineMap.get(mat);
+            if (mi == null) return;
+            double earned = sellGeneric(p, mat, maxWant, mi.price, false);
+            if (earned > 0) {
+                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+                p.sendMessage(color("&#0055ff&l⛏ &#00E5FF&lШАХТА &8» &fПродано &#00E5FF" + maxWant + " шт. &fза &#00FF66&l" + String.format("%.0f", earned) + "$"));
+                openBuyerMenu(p, true);
+            }
+        } else {
+            PoolItem pi = activeMap.get(mat);
+            if (pi == null) return;
+            int rem = getRemainingServerLimit(pi);
+            if (rem <= 0) {
+                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+                p.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &cЛимит биржи на этот товар исчерпан!"));
+                return;
+            }
+            int toSell = Math.min(maxWant, rem);
+            double earned = sellGeneric(p, mat, toSell, getCurrentMarketPrice(pi), true);
+            if (earned > 0) {
+                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+                p.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lБИРЖА &8» &fПродано &#00E5FF" + toSell + " шт. &fза &#00FF66&l" + String.format("%.0f", earned) + "$"));
+                openBuyerMenu(p, false);
+            }
         }
     }
 
@@ -354,20 +451,31 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
 
         ItemStack stack = e.getItem().getItemStack();
         if (stack.hasItemMeta()) return;
+        Material mat = stack.getType();
+        int amount = stack.getAmount();
 
-        PoolItem pi = activeMap.get(stack.getType());
+        MineItem mi = mineMap.get(mat);
+        if (mi != null) {
+            double earned = amount * mi.price * getPlayerMultiplier(uuid);
+            depositMoney(p, earned);
+            playerXp.put(uuid, playerXp.getOrDefault(uuid, 0.0) + earned);
+            e.setCancelled(true);
+            e.getItem().remove();
+            p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.5f);
+            p.sendActionBar(color("&#0055ff⛏ &#00FF66+" + String.format("%.0f", earned) + "$ &7(Авто-скупка &#00E5FFx" + String.format("%.2f", getPlayerMultiplier(uuid)) + "&7)"));
+            return;
+        }
+
+        PoolItem pi = activeMap.get(mat);
         if (pi == null) return;
-
         int rem = getRemainingServerLimit(pi);
         if (rem <= 0) return;
 
-        int amount = stack.getAmount();
         int toSell = Math.min(amount, rem);
         double earned = toSell * getCurrentMarketPrice(pi) * getPlayerMultiplier(uuid);
-
         depositMoney(p, earned);
         playerXp.put(uuid, playerXp.getOrDefault(uuid, 0.0) + earned);
-        serverSold.put(pi.mat, serverSold.getOrDefault(pi.mat, 0) + toSell);
+        serverSold.put(mat, serverSold.getOrDefault(mat, 0) + toSell);
 
         if (toSell >= amount) {
             e.setCancelled(true);
@@ -378,15 +486,14 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         }
 
         p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.5f);
-        p.sendActionBar(color("&#0055ff⚡ &#00FF66+" + String.format("%.1f", earned) + "$ &7(Биржа &#00E5FFx" + String.format("%.2f", getPlayerMultiplier(uuid)) + "&7)"));
+        p.sendActionBar(color("&#0055ff⚡ &#00FF66+" + String.format("%.0f", earned) + "$ &7(Биржа &#00E5FFx" + String.format("%.2f", getPlayerMultiplier(uuid)) + "&7)"));
     }
-
-    private double sellMaterial(Player p, PoolItem pi, int amountToRemove) {
+    private double sellGeneric(Player p, Material mat, int amountToRemove, double unitPrice, boolean trackLimit) {
         int removed = 0;
         ItemStack[] contents = p.getInventory().getContents();
         for (int i = 0; i < contents.length; i++) {
             ItemStack is = contents[i];
-            if (is == null || is.getType() != pi.mat || is.hasItemMeta()) continue;
+            if (is == null || is.getType() != mat || is.hasItemMeta()) continue;
             int take = Math.min(is.getAmount(), amountToRemove - removed);
             is.setAmount(is.getAmount() - take);
             if (is.getAmount() <= 0) p.getInventory().setItem(i, null);
@@ -396,10 +503,12 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
         if (removed <= 0) return 0;
 
         UUID uuid = p.getUniqueId();
-        double earned = removed * getCurrentMarketPrice(pi) * getPlayerMultiplier(uuid);
+        double earned = removed * unitPrice * getPlayerMultiplier(uuid);
         depositMoney(p, earned);
         playerXp.put(uuid, playerXp.getOrDefault(uuid, 0.0) + earned);
-        serverSold.put(pi.mat, serverSold.getOrDefault(pi.mat, 0) + removed);
+        if (trackLimit) {
+            serverSold.put(mat, serverSold.getOrDefault(mat, 0) + removed);
+        }
         return earned;
     }
 
@@ -418,8 +527,8 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
             String sub = list.get(0).toLowerCase();
             if (sub.equals("reload") && sender.hasPermission("mirtime.buyer.admin")) {
                 reloadConfig();
-                loadPool();
-                sender.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &#00FF66Пул товаров в config.yml перезагружен!"));
+                loadItems();
+                sender.sendMessage(color("&#0055ff&l⚡ &#00E5FF&lСКУПЩИК &8» &#00FF66Конфигурация Шахты и Биржи перезагружена!"));
                 return true;
             }
             if (sub.equals("refresh") && sender.hasPermission("mirtime.buyer.admin")) {
@@ -427,7 +536,7 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
                 return true;
             }
         }
-        if (sender instanceof Player p) openBuyerMenu(p);
+        if (sender instanceof Player p) openBuyerMenu(p, true);
         return true;
     }
 
