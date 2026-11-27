@@ -6,20 +6,60 @@ settings:
   multiplier-step-per-level: 0.15
   max-level: 10
 
-# === БЕСКОНЕЧНАЯ СКУПКА (ШАХТА И БАЗОВЫЕ РЕСУРСЫ — БЕЗ ЛИМИТОВ И ПАДЕНИЯ ЦЕНЫ) ===
+# === СТАТИЧНАЯ БЕСКОНЕЧНАЯ СКУПКА (2 СТРАНИЦЫ: ШАХТА, ПРИРОДА, ЛУТ) ===
 infinite-mine:
+  # --- Страница 1: Шахта, Камни и Руды ---
+  STONE:
+    name: "&7Камень"
+    price: 6.0
   COBBLESTONE:
     name: "&7Булыжник"
     price: 5.0
-  COBBLED_DEEPSLATE:
+  DEEPSLATE:
     name: "&8Глубинный сланец"
+    price: 9.0
+  COBBLED_DEEPSLATE:
+    name: "&8Колотый сланец"
     price: 8.0
+  ANDESITE:
+    name: "&7Андезит"
+    price: 6.5
+  DIORITE:
+    name: "&fДиорит"
+    price: 6.5
+  GRANITE:
+    name: "&cГранит"
+    price: 6.5
+  TUFF:
+    name: "&8Туф"
+    price: 7.5
+  CALCITE:
+    name: "&fКальцит"
+    price: 10.0
+  NETHERRACK:
+    name: "&4Незерак"
+    price: 4.5
+  BLACKSTONE:
+    name: "&8Чернит"
+    price: 8.0
+  BASALT:
+    name: "&8Базальт"
+    price: 7.0
+  END_STONE:
+    name: "&eЭндерняк"
+    price: 12.0
+  OBSIDIAN:
+    name: "&5Обсидиан"
+    price: 120.0
   COAL:
     name: "&8Уголь"
     price: 20.0
   RAW_COPPER:
     name: "&6Рудная медь"
     price: 25.0
+  COPPER_INGOT:
+    name: "&6Медный слиток"
+    price: 30.0
   RAW_IRON:
     name: "&fРудное железо"
     price: 45.0
@@ -41,9 +81,9 @@ infinite-mine:
   QUARTZ:
     name: "&fНезер-кварц"
     price: 40.0
-  OBSIDIAN:
-    name: "&5Обсидиан"
-    price: 120.0
+  AMETHYST_SHARD:
+    name: "&dОсколок аметиста"
+    price: 45.0
   DIAMOND:
     name: "&bАлмаз"
     price: 350.0
@@ -54,23 +94,70 @@ infinite-mine:
     name: "&4Древние обломки"
     price: 1800.0
 
-# === ДИНАМИЧЕСКАЯ БИРЖА (СМЕНЯЕМЫЕ ТОВАРЫ С ПОВЫШЕННОЙ ЦЕНОЙ) ===
-pool:
+  # --- Страница 2: Слитки, Дерево, Земля, Ферма и Базовый лут ---
+  NETHERITE_INGOT:
+    name: "&4Незеритовый слиток"
+    price: 7500.0
+  DIRT:
+    name: "&6Земля"
+    price: 3.0
+  SAND:
+    name: "&eПесок"
+    price: 4.5
+  RED_SAND:
+    name: "&cКрасный песок"
+    price: 5.5
+  GRAVEL:
+    name: "&7Гравий"
+    price: 5.0
+  CLAY_BALL:
+    name: "&bГлина"
+    price: 8.0
+  OAK_LOG:
+    name: "&6Дубовое бревно"
+    price: 14.0
+  SPRUCE_LOG:
+    name: "&6Еловое бревно"
+    price: 14.0
+  BIRCH_LOG:
+    name: "&fБерёзовое бревно"
+    price: 14.0
+  DARK_OAK_LOG:
+    name: "&8Бревно тёмного дуба"
+    price: 15.0
   ROTTEN_FLESH:
     name: "&2Гнилая плоть"
-    base-price: 35.0
-    min-price: 15.0
-    server-limit: 2560
+    price: 12.0
   BONE:
     name: "&fКость"
-    base-price: 50.0
-    min-price: 20.0
-    server-limit: 2560
+    price: 18.0
+  STRING:
+    name: "&fНить"
+    price: 16.0
+  SPIDER_EYE:
+    name: "&cПаучий глаз"
+    price: 22.0
   GUNPOWDER:
     name: "&7Порох"
-    base-price: 120.0
-    min-price: 50.0
-    server-limit: 1920
+    price: 45.0
+  WHEAT:
+    name: "&eПшеница"
+    price: 15.0
+  CARROT:
+    name: "&6Морковь"
+    price: 14.0
+  POTATO:
+    name: "&eКартофель"
+    price: 14.0
+  SUGAR_CANE:
+    name: "&aТростник"
+    price: 15.0
+  NETHER_WART:
+    name: "&cАдский нарост"
+    price: 25.0
+
+# === ДИНАМИЧЕСКАЯ БИРЖА (СМЕНЯЕМЫЕ ТОВАРЫ С ПОВЫШЕННОЙ ЦЕНОЙ) ===
+pool:
   ENDER_PEARL:
     name: "&3Эндер-жемчуг"
     base-price: 180.0
@@ -86,41 +173,6 @@ pool:
     base-price: 550.0
     min-price: 250.0
     server-limit: 640
-  NETHER_WART:
-    name: "&cАдский нарост"
-    base-price: 65.0
-    min-price: 30.0
-    server-limit: 2560
-  SUGAR_CANE:
-    name: "&aТростник"
-    base-price: 40.0
-    min-price: 18.0
-    server-limit: 3200
-  WHEAT:
-    name: "&eПшеница"
-    base-price: 45.0
-    min-price: 20.0
-    server-limit: 3200
-  CARROT:
-    name: "&6Морковь"
-    base-price: 40.0
-    min-price: 18.0
-    server-limit: 3200
-  POTATO:
-    name: "&eКартофель"
-    base-price: 40.0
-    min-price: 18.0
-    server-limit: 3200
-  MELON_SLICE:
-    name: "&aЛомтик арбуза"
-    base-price: 25.0
-    min-price: 10.0
-    server-limit: 3840
-  PUMPKIN:
-    name: "&6Тыква"
-    base-price: 55.0
-    min-price: 25.0
-    server-limit: 2560
   SLIME_BALL:
     name: "&aСгусток слизи"
     base-price: 160.0
@@ -141,8 +193,38 @@ pool:
     base-price: 150.0
     min-price: 65.0
     server-limit: 1280
-  STRING:
-    name: "&fНить"
-    base-price: 45.0
-    min-price: 20.0
+  MELON_SLICE:
+    name: "&aЛомтик арбуза"
+    base-price: 35.0
+    min-price: 15.0
+    server-limit: 3840
+  PUMPKIN:
+    name: "&6Тыква"
+    base-price: 65.0
+    min-price: 30.0
     server-limit: 2560
+  RABBIT_FOOT:
+    name: "&eКроличья лапка"
+    base-price: 320.0
+    min-price: 140.0
+    server-limit: 640
+  GLOW_INK_SAC:
+    name: "&bСветящийся чернильный мешок"
+    base-price: 95.0
+    min-price: 40.0
+    server-limit: 1280
+  HONEYCOMB:
+    name: "&6Пчелиные соты"
+    base-price: 85.0
+    min-price: 35.0
+    server-limit: 1280
+  CHORUS_FRUIT:
+    name: "&dПлод хоруса"
+    base-price: 75.0
+    min-price: 30.0
+    server-limit: 1920
+  SCUTE:
+    name: "&aЩиток черепахи"
+    base-price: 420.0
+    min-price: 180.0
+    server-limit: 640
