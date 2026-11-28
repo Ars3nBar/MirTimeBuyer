@@ -109,12 +109,14 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
             }
         }, 200L, 200L);
 
+        Bukkit.getScheduler().runTaskTimer(this, this::scanInventoriesForAutoSell, 30L, 30L);
+
         if (getCommand("buyer") != null) {
             getCommand("buyer").setExecutor(this);
             getCommand("buyer").setTabCompleter(this);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        getLogger().info("MirTimeBuyer v3.0 (48 статичных предметов + точечная авто-скупка + биржа) запущен!");
+        getLogger().info("MirTimeBuyer v3.1 (Авто-скупка по инвентарю + 48 статичных товаров) запущен!");
     }
 
     @Override
@@ -299,7 +301,7 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
                 isAllAuto ? "&#00FF66&l✔ АВТО-СКУПКА: ВСЁ СРАЗУ" : (selectedCount > 0 ? "&#00E5FF&l⚙ АВТО-СКУПКА: ВЫБРАНО (" + selectedCount + ")" : "&c&l✖ АВТО-СКУПКА: ВЫКЛЮЧЕНА"),
                 List.of(
                         "&7Мгновенно продаёт добытые ресурсы",
-                        "&7при подборе с земли!",
+                        "&7при подборе с земли и из инвентаря!",
                         "",
                         " &#0055ff● &fОбщий режим: " + (isAllAuto ? "&#00FF66ВСЁ ВКЛЮЧЕНО" : "&7выкл"),
                         " &#0055ff● &fТочечно выбрано предметов: &#00E5FF" + selectedCount + " шт.",
@@ -504,6 +506,56 @@ public class MirTimeBuyer extends JavaPlugin implements CommandExecutor, TabComp
             }
         }
     }
+    private void scanInventoriesForAutoSell() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof BuyerHolder) continue;
+            UUID uuid = p.getUniqueId();
+            boolean isAll = autoSellAll.getOrDefault(uuid, false);
+            Set<Material> selected = autoSellItems.get(uuid);
+            if (!isAll && (selected == null || selected.isEmpty())) continue;
+
+            double totalEarned = 0;
+            ItemStack[] contents = p.getInventory().getStorageContents();
+            for (int i = 0; i < contents.length; i++) {
+                ItemStack is = contents[i];
+                if (is == null || is.getType().isAir() || is.hasItemMeta()) continue;
+                Material mat = is.getType();
+                if (!isItemAutoEnabled(uuid, mat)) continue;
+
+                int amt = is.getAmount();
+                MineItem mi = mineMap.get(mat);
+                if (mi != null) {
+                    p.getInventory().setItem(i, null);
+                    double earned = amt * mi.price * getPlayerMultiplier(uuid);
+                    totalEarned += earned;
+                    continue;
+                }
+
+                PoolItem pi = activeMap.get(mat);
+                if (pi != null) {
+                    int rem = getRemainingServerLimit(pi);
+                    if (rem <= 0) continue;
+                    int toSell = Math.min(amt, rem);
+                    if (toSell >= amt) {
+                        p.getInventory().setItem(i, null);
+                    } else {
+                        is.setAmount(amt - toSell);
+                    }
+                    serverSold.put(mat, serverSold.getOrDefault(mat, 0) + toSell);
+                    double earned = toSell * getCurrentMarketPrice(pi) * getPlayerMultiplier(uuid);
+                    totalEarned += earned;
+                }
+            }
+
+            if (totalEarned > 0) {
+                depositMoney(p, totalEarned);
+                playerXp.put(uuid, playerXp.getOrDefault(uuid, 0.0) + totalEarned);
+                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.5f);
+                p.sendActionBar(color("&#0055ff⛏ &#00FF66+" + String.format("%.0f", totalEarned) + "$ &7(Авто-скупка из инвентаря &#00E5FFx" + String.format("%.2f", getPlayerMultiplier(uuid)) + "&7)"));
+            }
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onAutoPickup(EntityPickupItemEvent e) {
         if (!(e.getEntity() instanceof Player p)) return;
